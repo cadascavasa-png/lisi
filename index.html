@@ -1,0 +1,34 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'wasm-unsafe-eval'; worker-src 'self'; style-src 'self'; connect-src 'self'; img-src data:; base-uri 'none'; form-action 'none'">
+<meta name="referrer" content="no-referrer">
+<meta name="robots" content="noindex,nofollow">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta property="og:title" content="มีข้อความฝากถึงคุณ">
+<meta property="og:description" content="กดเพื่อให้ลิซี่บอกข้อความ">
+<title>มีข้อความฝากถึงคุณ</title>
+<link rel="icon" href="data:,">
+<link rel="stylesheet" href="view.css">
+</head>
+<body>
+<canvas id="stage" aria-label="โฮโลแกรม 3 มิติของลิซี่"></canvas>
+<p id="status" hidden></p>
+<main id="card">
+  <h1 id="title">กำลังเปิดข้อความ</h1>
+  <p id="said" aria-live="polite" hidden></p>
+  <form id="lock" hidden>
+    <input id="code" type="password" maxlength="64" autocomplete="off" placeholder="รหัสเปิดฟัง" aria-label="รหัสเปิดฟัง">
+    <button type="submit">เปิด</button>
+  </form>
+  <button id="play" type="button" hidden>ฟังข้อความ</button>
+  <p id="note" role="status"></p>
+</main>
+<p id="fail" hidden></p>
+<script src="lisi-mesh.js"></script>
+<script src="lisi.js"></script>
+<script src="key.js"></script>
+<script src="view.js"></script>
+</body>
+</html>
