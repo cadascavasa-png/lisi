@@ -11,7 +11,7 @@ h1 { margin: 0; font-size: 20px; font-weight: 400; line-height: 1.5; overflow-wr
 button { min-height: 48px; margin-top: 14px; padding: 0 26px; font: inherit; font-size: 18px; color: #03121c; background: rgb(var(--glow)); border: 0; cursor: pointer; }
 button:disabled { opacity: .5; }
 button:focus-visible, input:focus-visible { outline: 2px solid #fff; outline-offset: 3px; }
-#lock { display: flex; gap: 8px; margin-top: 12px; }
-#lock button { margin: 0; }
-#lock input { flex: 1; min-width: 0; min-height: 48px; padding: 0 14px; font: inherit; font-size: 17px; color: #fff; background: rgb(3 12 20 / .85); border: 0; border-bottom: 2px solid rgb(var(--glow) / .6); }
+.row { display: flex; gap: 8px; margin-top: 12px; }
+.row button { margin: 0; }
+.row input { flex: 1; min-width: 0; min-height: 48px; padding: 0 14px; font: inherit; font-size: 17px; color: #fff; background: rgb(3 12 20 / .85); border: 0; border-bottom: 2px solid rgb(var(--glow) / .6); }
 #fail { position: fixed; inset: 30% 24px auto; text-align: center; font-size: 17px; }

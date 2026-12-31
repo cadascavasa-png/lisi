@@ -10,7 +10,7 @@
 <meta property="og:description" content="กดเพื่อให้ลิซี่บอกข้อความ">
 <title>มีข้อความฝากถึงคุณ</title>
 <link rel="icon" href="data:,">
-<link rel="stylesheet" href="view.css">
+<link rel="stylesheet" href="view.css?v=2">
 </head>
 <body>
 <canvas id="stage" aria-label="โฮโลแกรม 3 มิติของลิซี่"></canvas>
@@ -18,8 +18,12 @@
 <main id="card">
   <h1 id="title">กำลังเปิดข้อความ</h1>
   <p id="said" aria-live="polite" hidden></p>
-  <form id="lock" hidden>
+  <form id="lock" class="row" hidden>
     <input id="code" type="password" maxlength="64" autocomplete="off" placeholder="รหัสเปิดฟัง" aria-label="รหัสเปิดฟัง">
+    <button type="submit">เปิด</button>
+  </form>
+  <form id="paste" class="row" hidden>
+    <input id="full" type="text" autocomplete="off" placeholder="วางลิงก์เต็มที่นี่" aria-label="ลิงก์เต็ม">
     <button type="submit">เปิด</button>
   </form>
   <button id="play" type="button" hidden>ฟังข้อความ</button>
@@ -29,6 +33,6 @@
 <script src="lisi-mesh.js"></script>
 <script src="lisi.js"></script>
 <script src="key.js"></script>
-<script src="view.js"></script>
+<script src="view.js?v=2"></script>
 </body>
 </html>

@@ -5,15 +5,28 @@ const $ = s => document.querySelector(s), title = $('#title'), said = $('#said')
 const stop = (t, n = '') => { title.textContent = t; note.textContent = n; play.hidden = said.hidden = $('#lock').hidden = true; };
 addEventListener('hashchange', () => location.reload());
 const raw = location.hash.slice(1); if (!raw) return stop('ลิซี่รอส่งข้อความอยู่ค่ะ', 'เปิดจากลิงก์ที่ได้รับเพื่อฟังข้อความ');
-const BAD = ['ลิงก์นี้ไม่สมบูรณ์หรือไม่ได้มาจากเจ้าของลิซี่', 'คัดลอกลิงก์มาให้ครบ หรือขอลิงก์ใหม่จากคนส่ง'];
+const ABC = '0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz';
+const clean = raw.replace(/\s|%20|%0A/gi, '').replace(/%2D/gi, '-').replace(/%5F/gi, '_'), head = clean.match(/^[A-Za-z0-9_-]*/)[0], size = head[0] === '2' ? [1, 2, 3].reduce((n, i) => n * 62 + ABC.indexOf(head[i]), 0) : 0;
+// ลิงก์เสีย: บอกว่าเสียแบบไหน และให้วางลิงก์เต็มเองได้
+function bad() {
+  const got = Math.max(0, head.length - 4), why = size > 0 && got < size && size < 9000 ? `ลิงก์ถูกตัด ได้มา ${got} จาก ${size} ตัว` : !/[A-Z]/.test(head) ? 'ตัวพิมพ์ใหญ่ในลิงก์หายไป' : `ลิงก์ถูกแก้ ยาว ${raw.length} ตัว`;
+  stop('ลิงก์นี้ไม่สมบูรณ์หรือไม่ได้มาจากเจ้าของลิซี่', `${why} คัดลอกลิงก์จากแชตมาวางด้านบน หรือขอลิงก์ใหม่จากคนส่ง`); $('#paste').hidden = false;
+}
+$('#paste').onsubmit = e => { e.preventDefault(); const h = $('#full').value.split('#')[1]?.trim(); if (!h) { note.textContent = 'ลิงก์ที่วางไม่มีข้อความอยู่ข้างใน'; return; } if ('#' + h === location.hash) note.textContent = 'ลิงก์ที่วางเหมือนเดิม ขอลิงก์ใหม่จากคนส่ง'; else location.hash = h; };
+function unwrap() {                                                          // รูปแบบใหม่ ฐาน 62
+  if (!(size > 0 && size < 9000) || head.length < size + 4) return null; let n = 0n;
+  for (const c of head.slice(4, size + 4)) { const v = ABC.indexOf(c); if (v < 0) return null; n = n * 62n + BigInt(v); }
+  const h = n.toString(16); return h[0] === '1' && h.length % 2 ? Uint8Array.from(h.slice(1).match(/../g) ?? [], x => parseInt(x, 16)) : null;
+}
+const old = () => { try { return Uint8Array.from(atob(head.replace(/-/g, '+').replace(/_/g, '/')), c => c.charCodeAt(0)); } catch { return null; } };   // ลิงก์รุ่นแรก
 if (!window.isSecureContext || !crypto.subtle || typeof DecompressionStream === 'undefined') return stop('เบราว์เซอร์นี้เก่าเกินไป', 'เปิดลิงก์นี้ใน Chrome, Edge หรือ Safari รุ่นใหม่');
 
-let pack;
+let pack = null;
 try {
-  const b = Uint8Array.from(atob(raw.replace(/-/g, '+').replace(/_/g, '/')), c => c.charCodeAt(0)); pack = b.slice(64);
   const key = await crypto.subtle.importKey('jwk', window.LISI_KEY, { name: 'ECDSA', namedCurve: 'P-256' }, false, ['verify']);
-  if (!pack.length || !await crypto.subtle.verify({ name: 'ECDSA', hash: 'SHA-256' }, key, b.slice(0, 64), pack)) throw Error();
-} catch { return stop(...BAD); }
+  for (const b of [unwrap(), old()]) if (!pack && b?.length > 65 && await crypto.subtle.verify({ name: 'ECDSA', hash: 'SHA-256' }, key, b.slice(0, 64), b.slice(64))) pack = b.slice(64);
+} catch {}
+if (!pack) return bad();
 
 let body = pack.slice(1);
 if (pack[0] === 1) {
@@ -31,7 +44,7 @@ let to, from, text, made; const parts = [];
 try {
   const d = new Uint8Array(await new Response(new Blob([body]).stream().pipeThrough(new DecompressionStream('deflate-raw'))).arrayBuffer()), n = d[0] | d[1] << 8;
   [to, from, text, made] = JSON.parse(new TextDecoder().decode(d.subarray(2, 2 + n))); let cur = []; for (const v of d.subarray(2 + n)) if (v === 255) { parts.push(cur); cur = []; } else cur.push(v);
-} catch { return stop(...BAD); }
+} catch { return bad(); }
 
 title.textContent = `ถึง ${to} มีข้อความฝากจาก${from || 'เจ้าของลิซี่'}`; lisi.wave(4);
 const when = new Date(made * 60000).toLocaleString('th-TH', { dateStyle: 'medium', timeStyle: 'short' });
