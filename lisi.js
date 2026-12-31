@@ -3,6 +3,7 @@
 //   lisi.setState('idle' | 'listening' | 'thinking' | 'speaking')
 //   lisi.setMouth(0..1)   ขยับปากตามความดังเสียงจริง (null = กลับไปใช้จังหวะจำลอง)
 //   lisi.wave(วินาที)     โบกมือทักทาย
+//   lisi.setMood('happy' | 'cheer' | 'love' | 'care' | 'sorry' | 'serious' | null)   สีหน้า (null = ปกติ)
 //   lisi.setLevel(0..1)   ความดังเสียงไมค์ ทำให้วงแหวนตอบสนอง
 (() => {
 'use strict';
@@ -50,7 +51,7 @@ out vec3 vO,vW,vN; flat out float vId; out float vT;
 void main(){ vec3 p=aPos.xyz*uSpan+uLo, n=aNrm.xyz; vO=p; pose(p,n); vW=p; vN=n; vId=aPos.w*65535.; vT=aNrm.w<0.?aNrm.w*127./255.+256./255.:aNrm.w*127./255.; gl_Position=uVP*vec4(p,1.); }`;
 
 const MESH_FS = COMMON + `
-uniform int uPart; uniform float uYaw; uniform vec3 uCam,uCol,uHot,uEye; uniform float uTime,uBlink,uMouth,uLevel,uForm,uSmile; uniform vec2 uGaze;
+uniform int uPart; uniform float uYaw; uniform vec3 uCam,uCol,uHot,uEye; uniform float uTime,uBlink,uMouth,uLevel,uForm,uSmile; uniform vec2 uGaze; uniform vec4 uFace;
 in vec3 vO,vW,vN; flat in float vId; in float vT; out vec4 o;
 float ln(float d,float w){ float a=fwidth(d)+1e-5; return 1.-smoothstep(w,w+a*1.4,abs(d)); }
 float st(float d){ float a=fwidth(d)+1e-5; return smoothstep(a,-a,d); }
@@ -72,12 +73,12 @@ void main(){
       float sx=sign(vO.x), ax=abs(vO.x), open=1.-uBlink;
       vec3 ink=vec3(.075,.09,.17);
       // แก้มแดงระเรื่อ
-      float bl=exp(-pow(length(vec2((ax-.43)/.13,(vO.y+.255)/.062)),2.)*1.1); c=mix(c,vec3(1.,.42,.50)*.95,bl*.50);
+      float bl=exp(-pow(length(vec2((ax-.43)/.13,(vO.y+.255)/.062)),2.)*1.1); c=mix(c,vec3(1.,.42,.50)*.95,bl*clamp(.50+uFace.w*.32,0.,.9));
       float hat=ln(fract((ax-.43+(vO.y+.255)*.45)/.038)-.5,.09)*step(abs(vO.y+.252),.021)*step(abs(ax-.43),.057); c=mix(c,vec3(.95,.34,.44),hat*.45);
       // ---- ตา ----
       vec2 e=vec2((ax-.288)/.178, vO.y+.045);
-      float q=1.-e.x*e.x, qq=max(q,0.), tilt=.020*e.x;
-      float lo=-.128*pow(qq,.42)*(1.-uSmile*.10)+tilt, hi=.150*pow(qq,.40)+tilt, shut=-.075-.030*qq+tilt, up=mix(shut,hi,open); lo=mix(shut-.002,lo,smoothstep(.0,.5,open));
+      float q=1.-e.x*e.x, qq=max(q,0.), tilt=(.020-uFace.y*.034)*e.x;
+      float lo=-.128*pow(qq,.42)*(1.-uSmile*.10)+tilt, hi=.150*pow(qq,.40)+tilt, shut=mix(-.075-.030*qq,-.060+.092*qq,uFace.x)+tilt, up=mix(shut,hi,open); lo=mix(shut-.002,lo,smoothstep(.0,.5,open));
       float eye=st(max(max(e.y-up,lo-e.y),-q*.05));
       vec2 ic=vec2((ax-.286)*sx-uGaze.x*.030, vO.y+.047-uGaze.y*.022), n=vec2(ic.x/.116,ic.y/.142); float r=length(n);
       vec3 white=mix(vec3(.95,.97,1.),uCol,.2)*(1.-.38*smoothstep(.03,.13,e.y));
@@ -94,11 +95,11 @@ void main(){
       // ขนตา เปลือกตา คิ้ว
       float w=.013+.013*smoothstep(-.8,.9,e.x);
       float lash=st(max(abs(e.y-up-.004)-w,abs(e.x)-1.03));
-      vec2 wp=vec2(e.x-.90,e.y-mix(shut,.045,open)-(e.x-.90)*.17); float tail=st(max(abs(wp.y)-.024*(1.-wp.x/.34),max(-wp.x,wp.x-.34)));
+      vec2 wp=vec2(e.x-.90,e.y-mix(shut,.045-uFace.y*.030,open)-(e.x-.90)*(.17-uFace.y*.17)); float tail=st(max(abs(wp.y)-.024*(1.-wp.x/.34),max(-wp.x,wp.x-.34)));
       float lower=st(max(abs(e.y-lo)-.0042,.10-e.x))*st(-q*.05);
       c=mix(c,ink,max(max(lash,tail),lower*.75));
       c=mix(c,skin*vec3(.55,.45,.60),st(max(abs(e.y-.186*pow(max(1.-e.x*e.x*.9,0.),.5)-tilt)-.0030,abs(e.x)-.86))*open*.7);
-      float bx=(ax-.310)/.125, by=vO.y-(.222+.020*(1.-bx*bx)+uSmile*.014);
+      float bx=(ax-.310)/.125, by=vO.y-(.222+.020*(1.-bx*bx)+uSmile*.014+uFace.z*.030-uFace.y*bx*.030);
       c=mix(c,mix(ink,uCol,.30),st(max(abs(by)-.0115*sqrt(max(1.-bx*bx,0.)),abs(bx)-1.))*.85);
       // ---- ปาก: เส้นยิ้มเล็ก เปิดเป็นรูปตัว D ----
       float mw=mix(.078,.068,uMouth), mx=ax/mw, mt=-.462+(.006+.024*uSmile)*mx*mx-.008*(1.-smoothstep(0.,.35,mx))*(1.-uMouth), md=uMouth*.105*sqrt(max(1.-mx*mx,0.));
@@ -339,7 +340,7 @@ const STATES = {
   speaking:  { text: 'กำลังพูด',       col: [.86, .92, 1.00], hot: [.74, .92, 1.00], eye: [.34, .72, 1.00], smile: .70 },
 };
 let state = 'idle', mouthIn = null, levelIn = null, glitch = 1;
-const cur = { col: [...STATES.idle.col], hot: [...STATES.idle.hot], eye: [...STATES.idle.eye], smile: .5, mouth: 0, level: 0, think: 0, head: [0, 0, 0], gaze: [0, 0] };
+const cur = { col: [...STATES.idle.col], hot: [...STATES.idle.hot], eye: [...STATES.idle.eye], smile: .5, face: [0, 0, 0, 0], soft: 0, mouth: 0, level: 0, think: 0, head: [0, 0, 0], gaze: [0, 0] };
 function setState(s) {
   if (!Object.hasOwn(STATES, s)) throw RangeError('ไม่รู้จักสถานะ: ' + s);
   if (s !== state) glitch = Math.max(glitch, calm ? 0 : .55);
@@ -347,9 +348,20 @@ function setState(s) {
   document.documentElement.style.setProperty('--glow', STATES[s].hot.map(v => Math.round(v * 255)).join(' '));
   document.querySelectorAll('[data-state]').forEach(b => b.setAttribute('aria-pressed', b.dataset.state === s));
 }
+// สีหน้า: smile ยิ้ม, joy ตายิ้ม (วินาทีต่อรอบ 4.2 วินาที), brow คิ้ว [หัวคิ้วยก, ยกทั้งคิ้ว], blush แก้มแดง, soft เปลือกตาหย่อน, head [ก้ม, หัน, เอียง]
+const MOODS = {
+  happy:   { smile: 1.15, joy: 1.2, brow: [.1, .45],  blush: .35, soft: 0,    head: [-.02, 0, .04] },
+  cheer:   { smile: 1.45, joy: 2.3, brow: [.1, 1],    blush: .7,  soft: -.05, head: [-.06, 0, .05] },
+  love:    { smile: 1.25, joy: 1.9, brow: [.6, .35],  blush: 1.2, soft: .06,  head: [.02, .05, .11] },
+  care:    { smile: .75,  joy: 0,   brow: [.9, .25], blush: .45,  soft: .08,  head: [.05, -.04, .10] },
+  sorry:   { smile: -.65, joy: 0,   brow: [1.6, .1], blush: .1,  soft: .12,  head: [.13, 0, -.03] },
+  serious: { smile: .15,  joy: 0,   brow: [-.7, -.35], blush: -.3, soft: 0,   head: [.03, 0, 0] },
+};
+let mood = null, moodAt = 0;
+function setMood(m) { m = Object.hasOwn(MOODS, m ?? '') ? m : null; if (m !== mood) moodAt = (performance.now() - t0) / 1000; mood = m; }
 const calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
 const lim = v => v == null ? null : Math.max(0, Math.min(1, +v || 0));
-window.lisi = { setState, steady: () => { glitch = 0; nextGlitch = Math.max(nextGlitch, (performance.now() - t0) / 1000 + 5); }, wave: (sec = 2.6) => { waveUntil = (performance.now() - t0) / 1000 + sec; }, setMouth: v => { mouthIn = lim(v); }, setLevel: v => { levelIn = lim(v); }, get state() { return state; }, get fps() { return Math.round(fps); } };
+window.lisi = { setState, setMood, get mood() { return mood; }, steady: () => { glitch = 0; nextGlitch = Math.max(nextGlitch, (performance.now() - t0) / 1000 + 5); }, wave: (sec = 2.6) => { waveUntil = (performance.now() - t0) / 1000 + sec; }, setMouth: v => { mouthIn = lim(v); }, setLevel: v => { levelIn = lim(v); }, get state() { return state; }, get fps() { return Math.round(fps); } };
 document.querySelectorAll('[data-state]').forEach(b => b.addEventListener('click', () => setState(b.dataset.state)));
 
 // ================= แขน =================
@@ -362,6 +374,14 @@ function gesture(t, live) {
   if (t < waveUntil) return [REST, wave(t)];
   if (state === 'listening') return [[[.88, .06, .36], [-.36 + .02 * s(t * 1.6), .95, .02], [-1, -.2, .25]], REST];
   if (state === 'thinking') return [[[.22, -1, .22], [-.93, .06, .50], [0, -.2, -1]], [[.15, -.16, .95], [-.60, .76 + .03 * s(t * 2.2), .10], [-.1, .2, -1]]];
+  if (state === 'speaking' && mood) {
+    const a = live * s(t * 2.1), chest = [[.24, -1, .30], [-.66, .42 + .04 * a, .62], [-.2, .1, -1]], openArm = [[.42, -1, .16], [.22 + .2 * a, .24 + .2 * a, .90], [-.25, .9, .1]];
+    if (mood === 'cheer') { const up = p => [[.80, -.42, .30], [.16 + .26 * live * s(t * 5.2 + p), 1, .22], [0, -.1, 1]]; return [up(0), up(1.2)]; }
+    if (mood === 'love') return [chest, chest];
+    if (mood === 'care') return [chest, openArm];
+    if (mood === 'sorry') return [REST, REST];
+    if (mood === 'serious') return [REST, openArm];
+  }
   if (state === 'speaking') { const a = live * s(t * 2.1), b = live * s(t * 1.7 + 1.9); return [
     [[.42, -1, .16], [.22 + .22 * a, .30 + .34 * b, .90], [-.25, .9, .1]],
     [[.42, -1, .16], [.22 - .22 * b, .18 + .34 * a, .90], [-.25, .9, .1]]]; }
@@ -388,7 +408,9 @@ function frame(now) {
 
   const S = STATES[state];
   for (let i = 0; i < 3; i++) { cur.col[i] = ease(cur.col[i], S.col[i], 3.5, dt); cur.hot[i] = ease(cur.hot[i], S.hot[i], 3.5, dt); cur.eye[i] = ease(cur.eye[i], S.eye[i], 3.5, dt); }
-  cur.smile = ease(cur.smile, S.smile, 4, dt); cur.think = ease(cur.think, state === 'thinking' ? 1 : 0, 4, dt);
+  const F = mood && MOODS[mood], joy = F && (t - moodAt) % 4.2 < F.joy ? 1 : 0;
+  cur.smile = ease(cur.smile, F ? F.smile : S.smile, 4, dt); cur.soft = ease(cur.soft, F ? F.soft : 0, 4, dt);
+  [joy, F ? F.brow[0] : 0, F ? F.brow[1] : 0, F ? F.blush : 0].forEach((v, i) => { cur.face[i] = ease(cur.face[i], v, i ? 4 : 13, dt); }); cur.think = ease(cur.think, state === 'thinking' ? 1 : 0, 4, dt);
   const syl = Math.max(0, Math.sin(t * 13.5) * .6 + Math.sin(t * 8.1 + 1) * .5) * (Math.sin(t * 1.7) > -.75 ? 1 : 0);
   const mouth = mouthIn ?? (state === 'speaking' ? Math.min(1, syl) : 0);
   cur.mouth = ease(cur.mouth, mouth, 22, dt);
@@ -397,7 +419,7 @@ function frame(now) {
 
   // กะพริบตา (บางครั้งสองที)
   if (t > blinkAt) { blinkN = t; blinkAt = t + (Math.random() < .18 ? .32 : 2.4 + Math.random() * 3.6); }
-  const bt = t - blinkN, blink = blinkN && bt < .2 ? Math.sin(bt / .2 * Math.PI) : 0;
+  const bt = t - blinkN, blink = Math.max(cur.face[0], cur.soft + (1 - cur.soft) * (blinkN && bt < .2 ? Math.sin(bt / .2 * Math.PI) : 0));
 
   // หันตามเมาส์ พร้อมการขยับเล็ก ๆ ตามธรรมชาติ
   const mv = calm ? .25 : 1, look = t - (ptr.seen - t0 / 1000) < 4 && !held.size ? 1 : 0;
@@ -407,6 +429,7 @@ function frame(now) {
   if (state === 'thinking') { yaw += .16; pit -= .07; rol -= .05; gx = .75; gy = .85; }
   if (state === 'listening') { rol += .085; pit += .03; }
   if (state === 'speaking') { pit += mv * (.028 * Math.sin(t * 3.1) + cur.mouth * .02); yaw += mv * .035 * Math.sin(t * 1.3); }
+  if (F) { pit += F.head[0]; yaw += F.head[1]; rol += F.head[2]; if (mood === 'cheer') { pit += mv * .03 * Math.sin(t * 5.2); rol += mv * .05 * Math.sin(t * 2.6); } if (mood === 'care' || mood === 'love') rol += mv * .03 * Math.sin(t * 1.1); }
   [pit, yaw, rol].forEach((v, i) => { cur.head[i] = ease(cur.head[i], v, 4.5, dt); });
   cur.gaze[0] = ease(cur.gaze[0], gx, 11, dt); cur.gaze[1] = ease(cur.gaze[1], gy, 11, dt);
 
@@ -420,7 +443,7 @@ function frame(now) {
   const asp = W / H, D = 8.8 * cam.dist * Math.max(1, .74 / asp), cy = -.98 + (1 - Math.min(1, cam.dist)) * 1.75;
   const at = [0, cy, -.1], eye = [Math.sin(cam.yaw) * Math.cos(cam.pitch) * D, cy + Math.sin(cam.pitch) * D, -.1 + Math.cos(cam.yaw) * Math.cos(cam.pitch) * D];
   const vp = viewProj(eye, at, .64, asp);
-  const base = { uVP: vp, uTime: t, uCol: cur.col, uHot: cur.hot, uEye: cur.eye, uHead: cur.head, uMouth: cur.mouth, uBreath: breath, uGlitch: glitch, uLo: M.lo, uSpan: M.span, uCam: eye, uBlink: blink, uLevel: cur.level, uForm: form, uSmile: cur.smile, uGaze: cur.gaze, uThink: cur.think, uPx: H * .028, uAsp: asp, uYaw: cam.yaw };
+  const base = { uVP: vp, uTime: t, uCol: cur.col, uHot: cur.hot, uEye: cur.eye, uHead: cur.head, uMouth: cur.mouth, uBreath: breath, uGlitch: glitch, uLo: M.lo, uSpan: M.span, uCam: eye, uBlink: blink, uLevel: cur.level, uForm: form, uSmile: cur.smile, uFace: cur.face, uGaze: cur.gaze, uThink: cur.think, uPx: H * .028, uAsp: asp, uYaw: cam.yaw };
 
   // ฉาก
   gl.bindFramebuffer(gl.FRAMEBUFFER, fb.ms); gl.viewport(0, 0, W, H);

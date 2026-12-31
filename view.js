@@ -1,7 +1,7 @@
 // หน้าผู้รับ: ตรวจลายเซ็นในลิงก์ แล้วให้ลิซี่พูดข้อความ ทุกอย่างทำในเครื่องผู้รับ ไม่ส่งข้อความไปที่ใด
 'use strict';
 (async () => {
-const $ = s => document.querySelector(s), title = $('#title'), said = $('#said'), play = $('#play'), note = $('#note'), lisi = window.lisi ?? { setState() {}, wave() {}, setMouth() {}, setLevel() {} };
+const $ = s => document.querySelector(s), title = $('#title'), said = $('#said'), play = $('#play'), note = $('#note'), lisi = window.lisi ?? { setState() {}, setMood() {}, wave() {}, setMouth() {}, setLevel() {} };
 const stop = (t, n = '') => { title.textContent = t; note.textContent = n; play.hidden = said.hidden = $('#lock').hidden = true; };
 addEventListener('hashchange', () => location.reload());
 const raw = location.hash.slice(1); if (!raw) return stop('ลิซี่รอส่งข้อความอยู่ค่ะ', 'เปิดจากลิงก์ที่ได้รับเพื่อฟังข้อความ');
@@ -40,13 +40,13 @@ if (pack[0] === 1) {
     } catch { note.textContent = 'รหัสไม่ถูกต้อง'; $('#code').value = ''; $('#code').focus(); }
   }; });
 }
-let to, from, text, made; const parts = [];
+let to, from, text, made, mood; const parts = [];
 try {
   const d = new Uint8Array(await new Response(new Blob([body]).stream().pipeThrough(new DecompressionStream('deflate-raw'))).arrayBuffer()), n = d[0] | d[1] << 8;
-  [to, from, text, made] = JSON.parse(new TextDecoder().decode(d.subarray(2, 2 + n))); let cur = []; for (const v of d.subarray(2 + n)) if (v === 255) { parts.push(cur); cur = []; } else cur.push(v);
+  [to, from, text, made, mood] = JSON.parse(new TextDecoder().decode(d.subarray(2, 2 + n))); let cur = []; for (const v of d.subarray(2 + n)) if (v === 255) { parts.push(cur); cur = []; } else cur.push(v);
 } catch { return bad(); }
 
-title.textContent = `ถึง ${to} มีข้อความฝากจาก${from || 'เจ้าของลิซี่'}`; lisi.wave(4);
+title.textContent = `ถึง ${to} มีข้อความฝากจาก${from || 'เจ้าของลิซี่'}`; lisi.wave(4); lisi.setMood('happy');
 const when = new Date(made * 60000).toLocaleString('th-TH', { dateStyle: 'medium', timeStyle: 'short' });
 play.hidden = false; play.disabled = true; note.textContent = 'ลิซี่กำลังเตรียมเสียง';
 
@@ -70,12 +70,13 @@ play.onclick = async () => {
       let on = true, at = ac.currentTime + .15; lisi.setState('speaking');
       const lips = () => { if (!on) return; an.getFloatTimeDomainData(lv); let e = 0; for (const v of lv) e += v * v; const loud = Math.min(1, Math.sqrt(e / lv.length) * 5); lisi.setMouth(loud); lisi.setLevel(loud * .8); requestAnimationFrame(lips); }; lips();
       try {
-        for (const w of waves) { const d = await w.p, b = ac.createBuffer(1, d.length, 24000), s = ac.createBufferSource(); b.copyToChannel(d, 0); s.buffer = b; s.connect(an); at = Math.max(at, ac.currentTime + .05); s.start(at); at += b.duration + .12; }
+        for (const [i, w] of waves.entries()) { const d = await w.p, b = ac.createBuffer(1, d.length, 24000), s = ac.createBufferSource(); b.copyToChannel(d, 0); s.buffer = b; s.connect(an); at = Math.max(at, ac.currentTime + .05); s.start(at); setTimeout(lisi.setMood, Math.max(0, at - ac.currentTime) * 1000, i ? mood : 'happy'); at += b.duration + .12; }
         await new Promise(r => setTimeout(r, Math.max(0, at - ac.currentTime) * 1000));
       } finally { on = false; lisi.setMouth(null); lisi.setLevel(null); lisi.setState('idle'); }
     } catch { note.textContent = 'เล่นเสียงไม่สำเร็จ อ่านข้อความด้านบนได้'; }
     play.textContent = 'ฟังอีกครั้ง'; play.hidden = false;
   }
+  else lisi.setMood(mood);
   busy = false;
 };
 })();
